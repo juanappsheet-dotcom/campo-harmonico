@@ -205,7 +205,7 @@ document.addEventListener('click',e=>{
 });
 svg.addEventListener('keydown',e=>{const d=e.target.closest('[data-d]');if(d&&(e.key==='Enter'||e.key===' ')){e.preventDefault();play(cur[+d.dataset.d]);}});
 render();
-if('serviceWorker' in navigator&&location.protocol==='https:'&&!/claude/.test(location.host)){navigator.serviceWorker.register('sw.js').catch(()=>{})}
+if('serviceWorker' in navigator&&location.protocol==='https:'&&!/claude/.test(location.host)){navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});let rl=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!rl){rl=true;location.reload()}})}
 }
 </script>
 </body>
