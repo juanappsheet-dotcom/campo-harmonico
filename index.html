@@ -67,7 +67,7 @@ h1 b{color:var(--acc)}
 
 <style>
 .stage{background:linear-gradient(160deg,var(--bg2),var(--bg));border-radius:28px;padding:clamp(8px,2vw,24px);position:relative}
-.fig{position:relative;width:100%;aspect-ratio:1000/600}
+.fig{position:relative;width:100%;aspect-ratio:1000/620}
 .fig svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .nd{cursor:pointer}
 .nd circle.c{fill:var(--node);stroke:var(--edge);stroke-width:3;transition:transform .2s}
@@ -80,7 +80,7 @@ h1 b{color:var(--acc)}
 </style>
 <div class="band" style="padding-top:0">
 <div class="stage">
-<div class="fig"><svg id="map" viewBox="0 0 1000 600" role="img" aria-label="Mapa do campo harmônico"></svg></div>
+<div class="fig"><svg id="map" viewBox="0 0 1000 620" role="img" aria-label="Mapa do campo harmônico"></svg></div>
 </div>
 <div class="legend" id="legend"></div>
 </div>
@@ -143,10 +143,10 @@ const FUNC_MAJ=['Tônica','Subdominante','Tônica (rel.)','Subdominante','Domina
 const FUNC_MIN=['Tônica','Subdominante','Relativa maior','Subdominante','Dominante','Subdominante','Dominante'];
 function roman(i,c){let r=(ST.mode==='maj'?ROM_MAJ:ROM_MIN)[i];if(ST.mode==='min'&&i===4&&(c.q==='M'||c.q==='7'))r='V';return r;}
 /* Layout do mapa: tônica no centro-esquerda; ligações como no esquema do vídeo */
-const POS={c:[130,310],tl:[300,95],tr:[620,95],m:[470,310],r:[850,310],b:[700,510]};
+const POS={c:[130,310],tl:[300,95],tr:[620,95],m:[470,310],r:[850,310],b:[700,510],bl:[330,515]};
 const MAP_MAJ={c:0,tl:1,tr:3,m:2,r:5,b:4};   /* I · ii · IV · iii→vi · V */
-const MAP_MIN={c:0,tl:3,tr:5,m:2,r:6,b:4};   /* i · iv · VI · III→VII · V */
-const LINKS=[['c','tl'],['c','tr'],['c','m'],['m','r'],['c','b']];
+const MAP_MIN={c:0,tl:3,tr:5,m:2,r:6,b:4,bl:1};   /* i · iv · VI · III→VII · V */
+const LINKS_MAJ=[['c','tl'],['c','tr'],['c','m'],['m','r'],['c','b']],LINKS_MIN=[...LINKS_MAJ,['c','bl'],['bl','b']];
 const svg=document.getElementById('map');
 let actx=null,cur=[];
 function play(c){
@@ -177,7 +177,7 @@ function render(){
   cur=chords();
   document.getElementById('tName').textContent=ST.key+(ST.mode==='min'?' menor':' maior');
   document.getElementById('tSub').textContent='Toque numa bolha ou num grau para ouvir o acorde.';
-  const map=ST.mode==='maj'?MAP_MAJ:MAP_MIN,R=88;
+  const map=ST.mode==='maj'?MAP_MAJ:MAP_MIN,R=88,LINKS=ST.mode==='maj'?LINKS_MAJ:LINKS_MIN;
   let h=LINKS.map(([a,b])=>{const[x1,y1]=POS[a],[x2,y2]=POS[b];return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="var(--edge)" stroke-width="44" stroke-linecap="round"/>`}).join('');
   h+=LINKS.map(([a,b])=>{const[x1,y1]=POS[a],[x2,y2]=POS[b];return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="var(--rail)" stroke-width="38" stroke-linecap="round"/>`}).join('');
   h+=Object.entries(map).map(([p,d])=>{const[x,y]=POS[p],c=cur[d],len=c.name.length,fs=len<=2?64:len<=3?54:len<=4?44:len<=6?34:26;
@@ -190,10 +190,10 @@ function render(){
   const F=ST.mode==='maj'?FUNC_MAJ:FUNC_MIN;
   document.getElementById('ladder').innerHTML=cur.map((c,i)=>`<button class="deg" data-d="${i}"><span class="r">${roman(i,c)}</span><span class="n">${c.name}</span><span class="t">${c.notes.join(' ')}</span><span class="f">${F[i]}</span></button>`).join('');
   const out=ST.mode==='maj'?cur[6].name:(ST.harm?cur[6].name:cur[1].name);
-  document.getElementById('legend').innerHTML=`<span><i style="background:var(--acc)"></i>grau romano dentro de cada bolha</span><span>Fora do mapa: <b>${ST.mode==='maj'?cur[6].name+' (VII°)':cur[1].name+' (II°)'}</b> — veja nos 7 graus abaixo</span>`;
+  document.getElementById('legend').innerHTML=`<span><i style="background:var(--acc)"></i>grau romano dentro de cada bolha</span>${ST.mode==='maj'?'<span>Fora do mapa: <b>'+cur[6].name+' (VII°)</b> — veja nos 7 graus abaixo</span>':'<span>Os 7 graus estão no mapa</span>'}`;
   document.getElementById('note').textContent=ST.mode==='maj'
     ?'Mapa: a tônica no centro liga ao IIm e ao IV (preparação), ao V (dominante) e ao IIIm, que leva à relativa menor (VIm).'
-    :`Escala menor natural: Im · II° · bIII · IVm · Vm · bVI · bVII. Mapa: a tônica no centro liga ao IVm e ao bVI, ao ${ST.harm?'V maior (V7, emprestado da escala menor harmônica, muito usado na prática)':'Vm'} e ao bIII (relativa maior), que segue para o bVII.`;
+    :`Escala menor natural: Im · II° · bIII · IVm · Vm · bVI · bVII. Mapa: a tônica no centro liga ao IVm e ao bVI, ao ${ST.harm?'V maior (V7, emprestado da escala menor harmônica, muito usado na prática)':'Vm'} e ao bIII (relativa maior), que segue para o bVII. O II° prepara o ${ST.harm?'V':'Vm'} (II° → V → Im).`;
   save();
 }
 document.addEventListener('click',e=>{
