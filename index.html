@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Campo harmônico</title>
+<meta name="claude:search" content="App interativo de campo harmônico para violão: escolha qualquer tom maior ou menor e veja o mapa de acordes com a tônica no centro ligada aos acordes vizinhos. Mostra tríades ou tétrades, graus e notas de cada acorde, e toca o acorde ao clicar. Parecido com um mapa de progressões ou roda de acordes.">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#1c1511">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito+Sans:opsz,wght@6..12,400;6..12,700;6..12,900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: caloroso, de professor de violão, direto
+   IDEA: o mapa de acordes desenhado sobre o vídeo de aula
+   PICTURE: o próprio diagrama, grande, com bolhas brancas e trilhos
+   COLOUR and TYPE: madeira escura + bolhas brancas + acento âmbar-laranja; Nunito Sans 900
+   LAYOUT: seletor de tom no topo, mapa, depois a escada dos 7 graus */
+:root{color-scheme:light dark;--bg:light-dark(#efe6d8,#1c1511);--bg2:light-dark(#e3d6c2,#2a201a);--ink:light-dark(#1d1712,#f6efe6);--mute:light-dark(#6b5d4f,#b9a894);--node:#fbfaf8;--nodeInk:#141110;--rail:light-dark(#fffdf9,#f4f1ec);--edge:light-dark(#8f7d69,#0d0a08);--acc:#e8692c;--acc2:light-dark(#2f6f6a,#5fb3aa)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Nunito Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3.5vw,48px) max(5vw,16px);max-width:1240px;margin:0 auto}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between;padding-bottom:8px}
+h1{font-size:clamp(30px,5vw,48px);line-height:1.05;margin:0;font-weight:900;text-wrap:balance}
+h1 b{color:var(--acc)}
+.sub{color:var(--mute);margin:6px 0 0}
+.ctl{display:flex;flex-wrap:wrap;gap:10px}
+.seg{display:inline-flex;background:var(--bg2);border-radius:999px;padding:4px}
+.seg button{border:0;background:none;padding:10px 16px;border-radius:999px;font-weight:700;min-height:44px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.keys{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:6px;margin-top:18px}
+.keys button{border:2px solid transparent;background:var(--bg2);border-radius:12px;min-height:48px;font-weight:900;font-size:17px;transition:transform .15s}
+.keys button:hover{transform:translateY(-2px)}
+.keys button[aria-pressed=true]{background:var(--acc);color:#fff}
+@media(max-width:700px){.keys{grid-template-columns:repeat(6,minmax(0,1fr))}}
+</style>
+<div class="band">
+<header>
+<div>
+<h1>Campo harmônico de <b id="tName">G</b></h1>
+<p class="sub" id="tSub">Escolha o tom. Toque numa bolha para ouvir o acorde.</p>
+</div>
+<div class="ctl">
+<div class="seg" role="group" aria-label="Modo">
+<button id="mMaj" aria-pressed="true">Maior</button><button id="mMin" aria-pressed="false">Menor</button>
+</div>
+<div class="seg" role="group" aria-label="Tipo de acorde">
+<button id="cTri" aria-pressed="true">Tríades</button><button id="cTet" aria-pressed="false">Tétrades</button>
+</div>
+<div class="seg" role="group" aria-label="Escala menor" id="minOpt" hidden>
+<button id="hNat" aria-pressed="false">Natural</button><button id="hHar" aria-pressed="true">V maior</button>
+</div>
+</div>
+</header>
+<div class="keys" id="keys" role="group" aria-label="Tom"></div>
+</div>
+
+<style>
+.stage{background:linear-gradient(160deg,var(--bg2),var(--bg));border-radius:28px;padding:clamp(8px,2vw,24px);position:relative}
+.fig{position:relative;width:100%;aspect-ratio:1000/600}
+.fig svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.nd{cursor:pointer}
+.nd circle.c{fill:var(--node);stroke:var(--edge);stroke-width:3;transition:transform .2s}
+.nd text{font-weight:900;fill:var(--nodeInk);text-anchor:middle;dominant-baseline:central;pointer-events:none}
+.nd text.dg{font-weight:700;fill:var(--acc)}
+.nd:hover circle.c,.nd.on circle.c{stroke:var(--acc);stroke-width:6}
+.nd:focus{outline:none}.nd:focus-visible circle.c{stroke:var(--acc);stroke-width:7}
+.legend{display:flex;flex-wrap:wrap;gap:8px 20px;color:var(--mute);font-size:14px;margin:12px 4px 0}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+</style>
+<div class="band" style="padding-top:0">
+<div class="stage">
+<div class="fig"><svg id="map" viewBox="0 0 1000 600" role="img" aria-label="Mapa do campo harmônico"></svg></div>
+</div>
+<div class="legend" id="legend"></div>
+</div>
+
+<style>
+h2{font-size:24px;margin:0 0 14px;font-weight:900}
+.ladder{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px}
+.deg{background:var(--bg2);border:0;border-radius:18px;padding:14px 10px;text-align:center;display:flex;flex-direction:column;gap:2px;align-items:center}
+.deg .r{color:var(--acc);font-weight:700;font-size:14px}
+.deg .n{font-size:clamp(20px,2.6vw,28px);font-weight:900;line-height:1.1;white-space:nowrap}
+.deg .t{font-size:13px;color:var(--mute)}
+.deg .f{font-size:13px;font-weight:700;color:var(--acc2)}
+.deg:hover,.deg.on{outline:3px solid var(--acc)}
+@media(max-width:760px){.ladder{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:420px){.ladder{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.note{color:var(--mute);font-size:14px;margin-top:16px;max-width:70ch}
+</style>
+<div class="band" style="padding-top:0">
+<h2>Os 7 graus</h2>
+<div class="ladder" id="ladder"></div>
+<p class="note" id="note"></p>
+</div>
+
+<script>
+{
+const LET=['C','D','E','F','G','A','B'],LPC=[0,2,4,5,7,9,11];
+const MAJ_KEYS=['C','Db','D','Eb','E','F','F#','G','Ab','A','Bb','B'];
+const MIN_KEYS=['C','C#','D','D#','E','F','F#','G','G#','A','Bb','B'];
+const ST={mode:'maj',key:'G',tet:false,harm:true};
+try{Object.assign(ST,JSON.parse(localStorage.getItem('campoH')||'{}'))}catch(e){}
+const save=()=>{try{localStorage.setItem('campoH',JSON.stringify(ST))}catch(e){}};
+const pcOf=n=>(LPC[LET.indexOf(n[0])]+[...n.slice(1)].reduce((a,c)=>a+(c==='#'?1:-1),0)+12)%12;
+function spell(letterIdx,pc){const base=LPC[letterIdx%7];let d=((pc-base)%12+12)%12;if(d>6)d-=12;return LET[letterIdx%7]+(d>0?'#'.repeat(d):'b'.repeat(-d));}
+function scale(){
+  const tonic=ST.key,ti=LET.indexOf(tonic[0]),tp=pcOf(tonic);
+  const steps=ST.mode==='maj'?[0,2,4,5,7,9,11]:[0,2,3,5,7,8,10];
+  const s=steps.map((st,i)=>({pc:(tp+st)%12,ltr:ti+i}));
+  if(ST.mode==='min'&&ST.harm)s.sevenRaised={pc:(tp+11)%12,ltr:ti+6};
+  return s;
+}
+const QUAL={M:[0,4,7],m:[0,3,7],d:[0,3,6],'7M':[0,4,7,11],'7':[0,4,7,10],m7:[0,3,7,10],m7b5:[0,3,6,10]};
+const SUF={M:'',m:'m',d:'°','7M':'7M','7':'7',m7:'m7',m7b5:'m7(b5)'};
+const NAME={M:'maior',m:'menor',d:'diminuto','7M':'maior com 7ª maior','7':'dominante',m7:'menor com 7ª',m7b5:'meio-diminuto'};
+function chords(){
+  const s=scale(),out=[];
+  for(let i=0;i<7;i++){
+    const tones=[0,2,4,6].map(k=>{let n=s[(i+k)%7];if(s.sevenRaised&&(i+k)%7===6&&i===4)n=s.sevenRaised;return n;});
+    const iv=tones.map(t=>((t.pc-tones[0].pc)+12)%12);
+    const tri=iv.slice(0,3).join(),sev=iv[3];
+    let q=tri==='0,4,7'?'M':tri==='0,3,7'?'m':'d';
+    if(ST.tet)q=q==='M'?(sev===11?'7M':'7'):q==='m'?'m7':(sev===10?'m7b5':'m7b5');
+    if(ST.tet&&tri==='0,3,6'&&sev===9)q='d';
+    const notes=(ST.tet?tones:tones.slice(0,3)).map(t=>spell(t.ltr,t.pc));
+    out.push({deg:i,root:notes[0],q,name:notes[0]+SUF[q],notes,pcs:(ST.tet?tones:tones.slice(0,3)).map(t=>t.pc)});
+  }
+  return out;
+}
+const ROM_MAJ=['I','ii','iii','IV','V','vi','vii°'],ROM_MIN=['i','ii°','III','iv','v','VI','VII'];
+const FUNC_MAJ=['Tônica','Subdominante','Tônica (rel.)','Subdominante','Dominante','Relativa menor','Dominante'];
+const FUNC_MIN=['Tônica','Subdominante','Relativa maior','Subdominante','Dominante','Subdominante','Dominante'];
+function roman(i,c){let r=(ST.mode==='maj'?ROM_MAJ:ROM_MIN)[i];if(ST.mode==='min'&&i===4&&(c.q==='M'||c.q==='7'))r='V';if(ST.mode==='min'&&i===6&&c.q!=='M'&&c.q!=='7'&&c.q!=='7M')r='vii°';return r;}
+/* Layout do mapa: tônica no centro-esquerda; ligações como no esquema do vídeo */
+const POS={c:[130,310],tl:[300,95],tr:[620,95],m:[470,310],r:[850,310],b:[700,510]};
+const MAP_MAJ={c:0,tl:1,tr:3,m:2,r:5,b:4};   /* I · ii · IV · iii→vi · V */
+const MAP_MIN={c:0,tl:3,tr:5,m:2,r:6,b:4};   /* i · iv · VI · III→VII · V */
+const LINKS=[['c','tl'],['c','tr'],['c','m'],['m','r'],['c','b']];
+const svg=document.getElementById('map');
+let actx=null,cur=[];
+function play(c){
+  try{
+    actx=actx||new (window.AudioContext||window.webkitAudioContext)();
+    if(actx.state==='suspended')actx.resume();
+    let root=40+((c.pcs[0]-4+12)%12),last=root;const midis=[root,root+12];
+    c.pcs.forEach((pc,i)=>{if(i===0)return;let m=last+((pc-last%12)+12)%12;if(m<=last)m+=12;midis.push(m);last=m;});
+    midis.push(root+24);
+    const t0=actx.currentTime,out=actx.createGain();out.gain.value=.22;out.connect(actx.destination);
+    [...new Set(midis)].sort((a,b)=>a-b).forEach((m,i)=>{
+      const f=440*2**((m-69)/12),t=t0+i*.035,o=actx.createOscillator(),o2=actx.createOscillator(),g=actx.createGain(),lp=actx.createBiquadFilter();
+      o.type='triangle';o.frequency.value=f;o2.type='sawtooth';o2.frequency.value=f*1.003;
+      lp.type='lowpass';lp.frequency.setValueAtTime(3200,t);lp.frequency.exponentialRampToValueAtTime(600,t+1.2);
+      g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.5,t+.005);g.gain.exponentialRampToValueAtTime(.001,t+2.4);
+      const g2=actx.createGain();g2.gain.value=.25;o2.connect(g2).connect(lp);o.connect(lp);lp.connect(g).connect(out);
+      o.start(t);o2.start(t);o.stop(t+2.5);o2.stop(t+2.5);
+    });
+  }catch(e){}
+  document.querySelectorAll('[data-d]').forEach(el=>el.classList.toggle('on',+el.dataset.d===c.deg));
+  document.getElementById('tSub').textContent=c.name+' — notas: '+c.notes.join(' · ')+' ('+NAME[c.q]+')';
+}
+function render(){
+  const list=ST.mode==='maj'?MAJ_KEYS:MIN_KEYS;if(!list.includes(ST.key))ST.key=list[ST.mode==='maj'?7:9];
+  document.getElementById('keys').innerHTML=list.map(k=>`<button data-k="${k}" aria-pressed="${k===ST.key}">${k}${ST.mode==='min'?'m':''}</button>`).join('');
+  [['mMaj',ST.mode==='maj'],['mMin',ST.mode==='min'],['cTri',!ST.tet],['cTet',ST.tet],['hNat',!ST.harm],['hHar',ST.harm]].forEach(([id,v])=>document.getElementById(id).setAttribute('aria-pressed',v));
+  document.getElementById('minOpt').hidden=ST.mode!=='min';
+  cur=chords();
+  document.getElementById('tName').textContent=ST.key+(ST.mode==='min'?' menor':' maior');
+  document.getElementById('tSub').textContent='Toque numa bolha ou num grau para ouvir o acorde.';
+  const map=ST.mode==='maj'?MAP_MAJ:MAP_MIN,R=88;
+  let h=LINKS.map(([a,b])=>{const[x1,y1]=POS[a],[x2,y2]=POS[b];return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="var(--edge)" stroke-width="44" stroke-linecap="round"/>`}).join('');
+  h+=LINKS.map(([a,b])=>{const[x1,y1]=POS[a],[x2,y2]=POS[b];return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="var(--rail)" stroke-width="38" stroke-linecap="round"/>`}).join('');
+  h+=Object.entries(map).map(([p,d])=>{const[x,y]=POS[p],c=cur[d],len=c.name.length,fs=len<=2?64:len<=3?54:len<=4?44:len<=6?34:26;
+    return `<g class="nd" data-d="${d}" tabindex="0" role="button" aria-label="${c.name}">
+<circle cx="${x}" cy="${y}" r="${R+8}" fill="var(--rail)" stroke="var(--edge)" stroke-width="3"/>
+<circle class="c" cx="${x}" cy="${y}" r="${R}"/>
+<text x="${x}" y="${y-4}" font-size="${fs}">${c.name}</text>
+<text class="dg" x="${x}" y="${y+R-26}" font-size="20">${roman(d,c)}</text></g>`}).join('');
+  svg.innerHTML=h;
+  const F=ST.mode==='maj'?FUNC_MAJ:FUNC_MIN;
+  document.getElementById('ladder').innerHTML=cur.map((c,i)=>`<button class="deg" data-d="${i}"><span class="r">${roman(i,c)}</span><span class="n">${c.name}</span><span class="t">${c.notes.join(' ')}</span><span class="f">${F[i]}</span></button>`).join('');
+  const out=ST.mode==='maj'?cur[6].name:(ST.harm?cur[6].name:cur[1].name);
+  document.getElementById('legend').innerHTML=`<span><i style="background:var(--acc)"></i>grau romano dentro de cada bolha</span><span>Fora do mapa: <b>${ST.mode==='maj'?cur[6].name+' (vii°)':cur[1].name+' (ii°)'}</b> — veja nos 7 graus abaixo</span>`;
+  document.getElementById('note').textContent=ST.mode==='maj'
+    ?'Mapa: a tônica no centro liga ao ii e ao IV (preparação), ao V (dominante) e ao iii, que leva à relativa menor (vi).'
+    :`Mapa: a tônica no centro liga ao iv e ao VI (subdominantes), ao ${ST.harm?'V maior (da escala menor harmônica, que puxa forte para a tônica)':'v menor (escala menor natural)'} e ao III, que segue para o VII.`;
+  save();
+}
+document.addEventListener('click',e=>{
+  const k=e.target.closest('[data-k]');if(k){ST.key=k.dataset.k;render();return;}
+  const d=e.target.closest('[data-d]');if(d){play(cur[+d.dataset.d]);return;}
+  const b=e.target.closest('button');if(!b)return;
+  ({mMaj:()=>ST.mode='maj',mMin:()=>ST.mode='min',cTri:()=>ST.tet=false,cTet:()=>ST.tet=true,hNat:()=>ST.harm=false,hHar:()=>ST.harm=true}[b.id]||(()=>0))();
+  if(b.id)render();
+});
+svg.addEventListener('keydown',e=>{const d=e.target.closest('[data-d]');if(d&&(e.key==='Enter'||e.key===' ')){e.preventDefault();play(cur[+d.dataset.d]);}});
+render();
+if('serviceWorker' in navigator&&location.protocol==='https:'&&!/claude/.test(location.host)){navigator.serviceWorker.register('sw.js').catch(()=>{})}
+}
+</script>
+</body>
+</html>
